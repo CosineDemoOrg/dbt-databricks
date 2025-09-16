@@ -26,6 +26,12 @@
 {% endmacro %}
 
 {% macro get_insert_overwrite_sql(source_relation, target_relation) %}
+    {%- set supports_by_name = (adapter.compare_dbr_version(13, 3) >= 0) -%}
+    {%- if supports_by_name -%}
+    insert overwrite table {{ target_relation }}
+    {{ partition_cols(label="partition") }} by name
+    select * from {{ source_relation }}
+    {%- else -%}
     {%- set dest_columns = adapter.get_columns_in_relation(target_relation) | map(attribute='quoted') | list -%}
     {%- set source_columns = adapter.get_columns_in_relation(source_relation) | map(attribute='quoted') | list -%}
     {%- set common_columns = [] -%}
@@ -41,6 +47,7 @@
     insert overwrite table {{ target_relation }}
     {{ partition_cols(label="partition") }}
     select {{source_cols_csv}} from {{ source_relation }}
+    {%- endif -%}
 {% endmacro %}
 
 {% macro get_replace_where_sql(args_dict) -%}
@@ -167,13 +174,13 @@ select {{source_cols_csv}} from {{ source_relation }}
   {%- if update_columns -%}
     {%- for column_name in update_columns -%}
       {{ column_name }} = {{ source_alias }}.{{ column_name }}{%- if not loop.last %}, {% endif -%}
-    {%- endfor %}
+    {%- endfor -%}
   {%- elif on_schema_change == 'ignore' -%}
     *
   {%- else -%}
     {%- for column in source_columns -%}
       {{ column }} = {{ source_alias }}.{{ column }}{%- if not loop.last %}, {% endif -%}
-    {%- endfor %}
+    {%- endfor -%}
   {%- endif -%}
 {% endmacro %}
 
