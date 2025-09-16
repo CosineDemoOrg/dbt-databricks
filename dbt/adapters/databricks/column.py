@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import Any, ClassVar, Optional
 
@@ -151,9 +152,27 @@ class DatabricksColumn(SparkColumn):
         enriched_column.not_null = not_null
         return enriched_column
 
+    @staticmethod
+    def _is_valid_unquoted_identifier(name: str) -> bool:
+        """
+        Return True if `name` can be used as an unquoted identifier in Databricks/Spark:
+        - ASCII only
+        - Starts with a letter or underscore
+        - Contains only letters, digits, or underscores
+        """
+        try:
+            name.encode("ascii")
+        except UnicodeEncodeError:
+            return False
+        return re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", name) is not None
+
     def render_for_create(self) -> str:
         """Renders the column for building a create statement."""
-        column_str = f"{self.name} {self.dtype}"
+        col_name = self.name
+        if "`" not in col_name and not self._is_valid_unquoted_identifier(col_name):
+            col_name = quote(col_name)
+
+        column_str = f"{col_name} {self.dtype}"
         if self.not_null:
             column_str += " NOT NULL"
         if self.comment:
