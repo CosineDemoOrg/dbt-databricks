@@ -50,6 +50,18 @@ class TestRenderForCreate:
         column.comment = "this is a 'column'"
         assert column.render_for_create() == "id INT COMMENT 'this is a \\'column\\''"
 
+    def test_render_for_create__quotes_non_ascii(self):
+        col = DatabricksColumn("År_Vecka", "string")
+        assert col.render_for_create() == "`År_Vecka` string"
+
+    def test_render_for_create__quotes_invalid_identifier(self):
+        col = DatabricksColumn("order-id", "string")
+        assert col.render_for_create() == "`order-id` string"
+
+    def test_render_for_create__keeps_valid_identifier_unquoted(self):
+        col = DatabricksColumn("valid_name_123", "string")
+        assert col.render_for_create() == "valid_name_123 string"
+
 
 class TestColumnStatics:
     @pytest.mark.parametrize(
